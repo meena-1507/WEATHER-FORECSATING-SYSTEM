@@ -1,0 +1,148 @@
+import javax.swing.*;
+import java.awt.*;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONObject;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import javax.swing.Timer;
+
+public class WeatherGUI extends JFrame {
+
+    JLabel cityLabel, tempLabel, feelsLabel, humidityLabel, conditionLabel, sunLabel, setLabel, iconLabel;
+    JLabel dateTimeLabel, background;
+    JTextField input;
+    JButton fetchButton;
+
+    String apiKey = "2083b47e6be792ab79697a80e9ca33df";
+
+    public WeatherGUI() {
+        setTitle("Weather App");
+        setSize(420, 650);
+        setLayout(null);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // Background setup
+        ImageIcon original = new ImageIcon("images/background.jpg"); // or .png
+        Image scaled = original.getImage().getScaledInstance(420, 650, Image.SCALE_SMOOTH);
+        background = new JLabel(new ImageIcon(scaled));
+        background.setBounds(0, 0, 420, 650);
+        background.setLayout(null);
+        add(background);
+
+        // Date and Time label
+        dateTimeLabel = new JLabel();
+        dateTimeLabel.setBounds(120, 0, 300, 20);
+        dateTimeLabel.setForeground(Color.BLACK);
+        dateTimeLabel.setFont(new Font("Arial", Font.BOLD, 14));
+        background.add(dateTimeLabel);
+        startDateTime(); // start updating time
+
+        // Input field
+        input = new JTextField();
+        input.setBounds(80, 20, 180, 30);
+        background.add(input);
+
+        // Fetch button
+        fetchButton = new JButton("Get Weather");
+        fetchButton.setBounds(270, 20, 120, 30);
+        background.add(fetchButton);
+
+        // Weather icon
+        iconLabel = new JLabel();
+        iconLabel.setBounds(120, 70, 200, 200);
+        background.add(iconLabel);
+
+        // Labels
+        cityLabel = createLabel("City: ", 280);
+        tempLabel = createLabel("Temperature: ", 310);
+        feelsLabel = createLabel("Feels Like: ", 340);
+        humidityLabel = createLabel("Humidity: ", 370);
+        conditionLabel = createLabel("Condition: ", 400);
+        sunLabel = createLabel("Sunrise: ", 430);
+        setLabel = createLabel("Sunset: ", 460);
+
+        // Action listener
+        fetchButton.addActionListener(e -> fetchWeather());
+    }
+
+    // Helper method to create labels
+    private JLabel createLabel(String text, int y) {
+        JLabel label = new JLabel(text);
+        label.setBounds(120, y, 300, 30);
+        label.setForeground(Color.BLACK);
+        background.add(label);
+        return label;
+    }
+
+    // Start updating date and time
+    private void startDateTime() {
+        Timer timer = new Timer(1000, e -> {
+            SimpleDateFormat sdf = new SimpleDateFormat("EEEE, dd MMM yyyy HH:mm:ss");
+            dateTimeLabel.setText(sdf.format(new Date()));
+        });
+        timer.start();
+    }
+
+    void fetchWeather() {
+        try {
+            String city = input.getText().trim();
+            if (city.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Enter a city!");
+                return;
+            }
+
+            String url = "https://api.openweathermap.org/data/2.5/weather?q=" +
+                    city + "&units=metric&appid=" + apiKey;
+
+            URL obj = new URL(url);
+            HttpURLConnection con = (HttpURLConnection) obj.openConnection();
+            con.setRequestMethod("GET");
+
+            BufferedReader in = new BufferedReader(new InputStreamReader(con.getInputStream()));
+            StringBuilder response = new StringBuilder();
+            String line;
+
+            while ((line = in.readLine()) != null) response.append(line);
+            in.close();
+
+            JSONObject json = new JSONObject(response.toString());
+
+            String condition = json.getJSONArray("weather").getJSONObject(0).getString("main").toLowerCase();
+
+            cityLabel.setText("City: " + json.getString("name"));
+            tempLabel.setText("Temperature: " + json.getJSONObject("main").getDouble("temp") + "°C");
+            feelsLabel.setText("Feels Like: " + json.getJSONObject("main").getDouble("feels_like") + "°C");
+            humidityLabel.setText("Humidity: " + json.getJSONObject("main").getInt("humidity") + "%");
+            conditionLabel.setText("Condition: " + condition);
+
+            long sunrise = json.getJSONObject("sys").getLong("sunrise");
+            long sunset = json.getJSONObject("sys").getLong("sunset");
+            sunLabel.setText("Sunrise: " + new Date(sunrise * 1000L).toString());
+            setLabel.setText("Sunset: " + new Date(sunset * 1000L).toString());
+
+            setWeatherIcon(condition);
+
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
+        }
+    }
+
+    void setWeatherIcon(String condition) {
+        String iconPath;
+
+        if (condition.contains("cloud")) iconPath = "images/cloudy.gif";
+        else if (condition.contains("rain")) iconPath = "images/rainy.gif";
+        else if (condition.contains("snow")) iconPath = "images/snow.gif";
+        else iconPath = "images/sunny.gif";
+
+        iconLabel.setIcon(new ImageIcon(iconPath));
+    }
+
+    public static void main(String[] args) {
+        new WeatherGUI().setVisible(true);
+    }
+}
